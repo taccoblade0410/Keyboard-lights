@@ -185,6 +185,7 @@ public partial class MainWindow : Window
             HexColor.Text = preset.Hex ?? "#C87842";
             Brightness.Value = preset.Brightness;
             Intensity.Value = preset.Intensity;
+            BassColorMode.SelectedIndex = preset.MultiColor ? 1 : 0;
             Saturation.Value = preset.Saturation;
             Smoothing.Value = preset.Smoothing;
             Threshold.Value = preset.Threshold;
@@ -227,7 +228,7 @@ public partial class MainWindow : Window
         {
             LightingMode.Screen => ("Screen Sync", "Follow the dominant colors in a window or screen region."),
             LightingMode.Director => ("Director Mode", "Set cues by timestamp and repeat the same lighting on every take."),
-            LightingMode.Music => ("Music Reactive", "Bass hits punch through the palette. Mids and highs shift the color between hits."),
+            LightingMode.Music => ("Music Reactive", "Pulse to bass from your default Windows playback device."),
             _ => ("Manual Studio", "Set a color or play a custom gradient.")
         };
         bool manual = mode == LightingMode.Manual;
@@ -404,7 +405,7 @@ public partial class MainWindow : Window
             Saturation = Saturation.Value, Smoothing = Smoothing.Value, Threshold = Threshold.Value,
             Repeat = RepeatSequence.IsChecked == true, Countdown = seconds, TrayOnStart = HideOnStart.IsChecked == true,
             Restore = RestoreOnStop.IsChecked == true, RestoreHex = restore,
-            HardwareHz = (int)HardwareRate.Value, Intensity = Intensity.Value, SampleHz = (int)SampleRate.Value, Region = region,
+            HardwareHz = (int)HardwareRate.Value, Intensity = Intensity.Value, MultiColor = BassColorMode.SelectedIndex == 1, SampleHz = (int)SampleRate.Value, Region = region,
             CaptureKind = CaptureSource.SelectedIndex == 1 ? CaptureKind.Region : CaptureKind.Window,
             WindowTitle = (CaptureWindows.SelectedItem as CaptureWindow)?.Title,
             GradientFrames = gradientFrames.ToList(), DirectorFrames = directorFrames.ToList()

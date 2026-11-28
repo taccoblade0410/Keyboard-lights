@@ -45,6 +45,7 @@ internal sealed class Preset
     public string RestoreHex { get; set; } = "";
     public int HardwareHz { get; set; } = 3;
     public double Intensity { get; set; } = 100;
+    public bool MultiColor { get; set; }
     public int SampleHz { get; set; } = 5;
     public CaptureKind CaptureKind { get; set; }
     public ScreenRegion? Region { get; set; }

@@ -10,9 +10,9 @@ Turn on the keyboard backlight and pause any lighting control in Armoury Crate o
 
 ## Music Reactive
 
-Play a song on the **default Windows playback device**, then click **Start music**. The status changes from waiting for music to reacting when AMBIENT. detects audio. It uses WASAPI loopback to hear system playback. If you switch playback devices while running, stop and restart the session.
+Play a song on the **default Windows playback device**, then click **Start music**. The status changes from waiting for music to reacting when AMBIENT. detects bass. It uses WASAPI loopback to hear system playback. If you switch playback devices while running, stop and restart the session.
 
-Bass hits punch up the brightness and cycle the accent color. Midrange and treble change the color between hits. Quiet sections fade toward the base color. Start with **Intensity** at 100% and pick a base color for the palette. Older presets from the other modes remain in the settings file. The preset list shows music presets.
+Select **Single color** to pulse the chosen color, or **Multicolor** to cycle through four colors on bass hits. Quiet sections dim the keyboard. **Intensity** controls the strength of the brightness pulse. Older presets from the other modes remain in the settings file. The preset list shows music presets.
 
 Expand the tray overflow if AMBIENT. is hidden. Double-click its icon to open the window. Default hotkeys are **Ctrl+Alt+F9** for start, **Ctrl+Alt+F10** for stop, and **Ctrl+Alt+F11** for emergency stop. Change them under **Global hotkeys**. The recording card contains the countdown, tray mode, and keyboard frequency. Named recording presets and the last setup are stored in `%LOCALAPPDATA%\AMBIENT\settings.json`.
 
@@ -22,7 +22,7 @@ On normal stop, AMBIENT. can restore its last acknowledged color prior to the ta
 
 The FX506LH operator confirmed the physical keyboard displayed steady red, green, blue and custom amber (`#C87842`). Each color used the primary endpoint `0x00100056` with command `0xB4` and reported result `1`. This verifies static color compatibility on that laptop with the test driver. The [keyboard probe ZIP](https://raw.githubusercontent.com/taccoblade0410/Keyboard-lights/downloads/AMBIENT-Keyboard-Probe-win-x64.zip) remains available for diagnostics.
 
-The audio analyzer measures bass, midrange, and treble independently across the first two playback channels. It adapts to loud and quiet mixes, detects bass onsets, and holds a short pulse so the keyboard can show it at a bounded write rate.
+The audio analyzer filters for bass around 30–140 Hz across the first two playback channels and gates low-level signal. It adapts to loud and quiet mixes, detects bass onsets, and holds a short pulse so the keyboard can show it at a bounded write rate.
 
 New music setups default to **3 Hz** keyboard writes. Existing music presets keep their configured rate, and the available range is 1–4 Hz. Lower the rate if the keyboard flickers. Only the initial physical static-color test has been verified on the laptop. Sustained write stability and Windows audio capture still need a laptop test. **Last run** reports acknowledged writes, write timing, process CPU use, and working set.
 

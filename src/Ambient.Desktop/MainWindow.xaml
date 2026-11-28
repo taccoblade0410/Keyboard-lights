@@ -44,6 +44,12 @@
 
                         <Border x:Name="ColorCard" Style="{StaticResource Card}">
                             <StackPanel>
+                                <TextBlock Text="Bass color mode" Style="{StaticResource Section}"/>
+                                <ComboBox x:Name="BassColorMode" SelectedIndex="0" AutomationProperties.Name="Bass color mode"
+                                    Margin="0,0,0,12">
+                                    <ComboBoxItem Content="Single color"/>
+                                    <ComboBoxItem Content="Multicolor"/>
+                                </ComboBox>
                                 <TextBlock Text="Base color" Style="{StaticResource Section}"/>
                                 <StackPanel Orientation="Horizontal">
                                     <Button x:Name="PickColor" Click="ChooseColor" ToolTip="Open color picker" Padding="8,6">
@@ -113,7 +119,7 @@
                                     <Slider x:Name="Intensity" Grid.Column="1" Minimum="0" Maximum="100" Value="100" AutomationProperties.Name="Music response intensity"/>
                                     <TextBlock Grid.Column="2" Text="{Binding ElementName=Intensity, Path=Value, StringFormat={}{0:F0}%}" Style="{StaticResource Secondary}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                                 </Grid>
-                                <TextBlock Text="Turn this up for sharper bass punches and bigger color shifts." Style="{StaticResource Secondary}"/>
+                                <TextBlock Text="Turn this up for stronger brightness pulses on bass hits." Style="{StaticResource Secondary}"/>
                             </StackPanel>
                         </Border>
                         <CheckBox x:Name="GradientEnabled" Content="Play a color gradient" Margin="0,0,0,7" Checked="OnGradientChanged" Unchecked="OnGradientChanged"/>

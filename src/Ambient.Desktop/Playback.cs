@@ -45,7 +45,7 @@ internal sealed class Playback(AsusKeyboard keyboard)
                 status("Waiting for a usable screen color");
             }
             else if (options.Mode == LightingMode.Music)
-                music = new MusicCapture(plan.Color, options.Intensity / 100, options.Brightness / 100);
+                music = new MusicCapture(plan.Color, options.Intensity / 100, options.Brightness / 100, options.MultiColor);
 
             var smoother = new ColorSmoother(options.Smoothing, options.Threshold);
             if (plan.Timeline is Timeline firstTimeline)
@@ -97,7 +97,7 @@ internal sealed class Playback(AsusKeyboard keyboard)
                     {
                         audioState = audible;
                         nextAudioStatus = now + .7;
-                        status(audible ? "Reacting to system audio" : "Waiting for music on the default Windows output");
+                        status(audible ? "Reacting to bass" : "Waiting for bass on the default Windows output");
                     }
                 }
                 else
@@ -114,7 +114,7 @@ internal sealed class Playback(AsusKeyboard keyboard)
                         {
                             LightingMode.Manual when plan.Timeline is null => "Manual color active",
                             LightingMode.Screen => "Screen sync active",
-                            LightingMode.Music => audioState == true ? "Reacting to system audio" : "Waiting for music on the default Windows output",
+                            LightingMode.Music => audioState == true ? "Reacting to bass" : "Waiting for bass on the default Windows output",
                             _ => "Sequence playing"
                         });
                         started = true;

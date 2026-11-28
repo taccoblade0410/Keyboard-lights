@@ -6,8 +6,8 @@ namespace Ambient.Desktop;
 internal sealed class MusicCapture : IDisposable
 {
     private readonly WasapiLoopbackCapture capture;
-    private readonly MusicSpectrum spectrum;
-    private readonly MusicDynamics dynamics = new();
+    private readonly BassAnalyzer analyzer;
+    private readonly BassDynamics dynamics = new();
     private readonly int channels;
     private readonly int analyzedChannels;
     private readonly int bytes;
@@ -18,12 +18,14 @@ internal sealed class MusicCapture : IDisposable
     private AudioFrame? latest;
     private Exception? failure;
 
-    public MusicCapture(Rgb color, double intensity, double brightness)
+    public MusicCapture(Rgb color, double intensity, double brightness, bool multiColor)
     {
         this.intensity = intensity;
         this.brightness = brightness;
         double hue = UiColor.ToHsv(color).Hue;
-        palette = [Lab.FromRgb(color), CreateColor(109), CreateColor(224), CreateColor(55)];
+        palette = multiColor
+            ? [Lab.FromRgb(color), CreateColor(109), CreateColor(224), CreateColor(55)]
+            : [Lab.FromRgb(color)];
         Lab CreateColor(double offset) => Lab.FromRgb(UiColor.FromHsv((hue + offset) % 360, .91, 1));
 
         capture = new WasapiLoopbackCapture();
@@ -39,7 +41,7 @@ internal sealed class MusicCapture : IDisposable
             floating = format.Encoding == WaveFormatEncoding.IeeeFloat && bytes == 4;
             if (!floating && !(format.Encoding == WaveFormatEncoding.Pcm && bytes is >= 2 and <= 4))
                 throw new InvalidOperationException($"Unsupported Windows playback format ({format}).");
-            spectrum = new MusicSpectrum(format.SampleRate, analyzedChannels);
+            analyzer = new BassAnalyzer(format.SampleRate, analyzedChannels);
             capture.DataAvailable += DataAvailable;
             capture.RecordingStopped += RecordingStopped;
             capture.StartRecording();
@@ -65,10 +67,10 @@ internal sealed class MusicCapture : IDisposable
                 3 => ((raw[0] << 8) | (raw[1] << 16) | (raw[2] << 24)) / 2147483648d,
                 _ => BinaryPrimitives.ReadInt32LittleEndian(raw) / 2147483648d
             };
-            spectrum.Add(double.IsFinite(sample) ? Math.Clamp(sample, -1, 1) : 0, channel);
+            analyzer.Add(double.IsFinite(sample) ? Math.Clamp(sample, -1, 1) : 0, channel);
         }
 
-        Volatile.Write(ref latest, new AudioFrame(spectrum.Take(), Stopwatch.GetTimestamp()));
+        Volatile.Write(ref latest, new AudioFrame(analyzer.Take(), Stopwatch.GetTimestamp()));
     }
 
     private void RecordingStopped(object? sender, StoppedEventArgs args) =>
@@ -80,13 +82,11 @@ internal sealed class MusicCapture : IDisposable
             throw new IOException("Could not continue using the default Windows audio output.", error);
 
         AudioFrame? frame = Volatile.Read(ref latest);
-        MusicBands bands = frame != null && Stopwatch.GetElapsedTime(frame.Stamp).TotalSeconds < .28
-            ? frame.Bands : default;
-        audible = bands.Energy >= .0015;
-        var (level, pulse, band, hit) = dynamics.Step(bands, elapsed, intensity);
-        Lab color = Lab.Mix(palette[0], palette[band], .50 + .50 * intensity);
-        if (pulse > .01)
-            color = Lab.Mix(color, palette[(hit - 1) % palette.Length], pulse * (.45 + .55 * intensity));
+        double bass = frame != null && Stopwatch.GetElapsedTime(frame.Stamp).TotalSeconds < .28
+            ? frame.Bass : 0;
+        audible = bass > 0;
+        var (level, pulse, hit) = dynamics.Step(bass, elapsed, intensity);
+        Lab color = palette[BassDynamics.PaletteIndex(hit, palette.Length)];
         double levelRange = (.36 - .26 * intensity) + (.52 + .34 * intensity) * level;
         double punch = pulse * (.12 + .40 * intensity);
         return color.Dimmed(brightness * Math.Min(1, levelRange + punch));
@@ -99,5 +99,5 @@ internal sealed class MusicCapture : IDisposable
         capture.Dispose();
     }
 
-    private sealed record AudioFrame(MusicBands Bands, long Stamp);
+    private sealed record AudioFrame(double Bass, long Stamp);
 }
