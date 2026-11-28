@@ -11,6 +11,7 @@ namespace Ambient.KeyboardProbe;
 
 internal sealed class AsusKeyboard : IDisposable
 {
+    public const string SessionMutex = @"Global\Ambient.FX506LH.KeyboardProbe";
     private const string DevicePath = @"\\.\ATKACPI";
     private const uint GenericReadWrite = 0xC0000000;
     private const uint ShareReadWrite = 0x00000003;
@@ -18,10 +19,15 @@ internal sealed class AsusKeyboard : IDisposable
     private const uint FileAttributeNormal = 0x80;
     private readonly SafeFileHandle handle;
     private KeyboardWrite? activePath;
+    private readonly Action<string>? log;
 
-    private AsusKeyboard(SafeFileHandle handle) => this.handle = handle;
+    private AsusKeyboard(SafeFileHandle handle, Action<string>? log)
+    {
+        this.handle = handle;
+        this.log = log;
+    }
 
-    public static AsusKeyboard Open()
+    public static AsusKeyboard Open(Action<string>? log = null)
     {
         SafeFileHandle handle = CreateFile(
             DevicePath, GenericReadWrite, ShareReadWrite, IntPtr.Zero, OpenExisting, FileAttributeNormal, IntPtr.Zero);
@@ -32,7 +38,7 @@ internal sealed class AsusKeyboard : IDisposable
             throw new Win32Exception(error, $"Opening {DevicePath} failed. {new Win32Exception(error).Message}");
         }
 
-        return new AsusKeyboard(handle);
+        return new AsusKeyboard(handle, log);
     }
 
     public void SetStaticColor(Rgb color)
@@ -69,7 +75,7 @@ internal sealed class AsusKeyboard : IDisposable
             response, (uint)response.Length, out uint bytesReturned, IntPtr.Zero);
         int error = succeeded ? 0 : Marshal.GetLastWin32Error();
         double elapsed = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
-        Console.WriteLine(FormattableString.Invariant(
+        log?.Invoke(FormattableString.Invariant(
             $"  {write} | Win32 {(succeeded ? "OK" : $"error {error}")} | {bytesReturned} bytes | {elapsed:F2} ms"));
 
         if (!succeeded)
@@ -78,7 +84,7 @@ internal sealed class AsusKeyboard : IDisposable
             throw new IOException($"ATKACPI returned an invalid status length ({bytesReturned}).");
 
         int result = AsusKeyboardProtocol.ReadResult(response.AsSpan(0, (int)bytesReturned));
-        Console.WriteLine($"  {write} | device result {result} (0x{result:X8})");
+        log?.Invoke($"  {write} | device result {result} (0x{result:X8})");
         return result;
     }
 

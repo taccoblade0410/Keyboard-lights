@@ -1,85 +1,42 @@
 # AMBIENT.
 
-Standalone cinematic keyboard lighting for the ASUS TUF Gaming F15
-`FX506LH_FX506LH`. This repository contains the first-stage C# keyboard probe.
+AMBIENT. is a local Windows desktop application for single-zone cinematic keyboard lighting on the ASUS TUF Gaming F15 `FX506LH_FX506LH`.
 
-## Test on the laptop
+## Run on Windows
 
-The probe runs locally on 64-bit Windows using the existing ASUS system
-control driver. The bundled executable includes .NET. Turn on the keyboard
-backlight and pause lighting control in Armoury Crate or G-Helper if either
-is active. Keep your previous lighting preset available so you can reapply
-it after the test.
+Download and extract [AMBIENT-win-x64.zip](https://raw.githubusercontent.com/taccoblade0410/Keyboard-lights/downloads/AMBIENT-win-x64.zip). Double-click **Ambient.exe** inside the extracted folder to open the desktop window. The app bundles .NET and targets 64-bit Windows 10 22H2 and Windows 11. It uses the existing ASUS System Control Interface driver.
 
-Open PowerShell in the extracted probe folder and run:
+Turn on the keyboard backlight and pause any lighting control in Armoury Crate or G-Helper. If AMBIENT. detects another lighting process, it asks you to confirm that lighting control is paused before starting. The app does not stop ASUS services or change system settings.
 
-```powershell
-.\Ambient.KeyboardProbe.exe --check
-.\Ambient.KeyboardProbe.exe --sequence C87842
-```
-
-`--check` prints the detected Windows version and ASUS model and attempts to
-open the driver. The sequence sends red, green, blue and amber
-(`#C87842`), waiting at least one second after each send. Only answer
-`y` if the physical keyboard matches the requested color and stays steady.
-`N`, Enter or Ctrl+C stops the sequence. Share the console output and note
-any delayed changes, incorrect colors, flicker or reversion you see.
-
-To try another static color, run:
-
-```powershell
-.\Ambient.KeyboardProbe.exe --set '#5368C5'
-```
-
-The last color may persist after exit. The probe has no verified readback
-for the old color, so reapply your prior preset using your lighting controls.
-If `--check` reports access denied, try it in an elevated PowerShell. If
-Windows reports that `ATKACPI` is missing, check that the ASUS System
-Control Interface driver for your exact model is installed.
-
-## Driver findings
-
-- G-Helper's TUF direct-color path uses `TUFKeyboardRGB` with a static effect
-  and zero speed. It sends an ASUS `DEVS` request through the
-  `ATKACPI` device using IOCTL `0x0022240C`.
-  [G-Helper direct color path](https://github.com/seerge/g-helper/blob/f4b1435fecdee4b6bf4e9c0efa1d25944a8237b6/app/USB/Aura.cs#L853-L864)
-- The primary RGB endpoint is `0x00100056` with a `0xB4` command. For a
-  primary device-level rejection on initial detection, the legacy endpoint
-  `0x0010005A` receives `0xB3` followed by `0xB4`. The probe reports
-  both legacy results and uses the acknowledged path for the rest of the
-  session. A failed Windows call or truncated response stops the probe.
-  [G-Helper ACPI implementation](https://github.com/seerge/g-helper/blob/f4b1435fecdee4b6bf4e9c0efa1d25944a8237b6/app/AsusACPI.cs#L932-L962)
-- Only static keyboard RGB packets are available in the probe. There is
-  no continuous write loop. A driver acknowledgement records acceptance
-  of the request. The operator confirms what the LEDs actually show.
-
-## Verification status
-
-| Check | Result |
+| Mode | How to use it |
 | --- | --- |
-| RGB packet layout, argument validation, model matching, response parsing | Covered by offline checks |
-| FX506LH physical red, green, blue and custom color output | Pending the laptop test |
-| Stable sustained update rate, recording overhead, and visible flicker | Unmeasured |
+| **Manual Studio** | Choose a color with the picker or hex field, set brightness, and click Start. Enable **Play a color gradient** for multiple stops. |
+| **Screen Sync** | Select an application window or drag out a region. Set brightness, saturation, smoothing half-life, threshold, and capture frequency. |
+| **Director Mode** | Add timestamped keyframes with color, brightness, hold, and outgoing easing. Start from zero for each take or enable Repeat. |
+| **Music Reactive** | Choose the base color and brightness. AMBIENT. responds to the energy and longer changes in the default Windows playback device. |
 
-WPF development is gated on a successful physical test. A passing test
-establishes static color compatibility for the tested laptop and driver.
-Sustained update stability and recording overhead require their own
-measurements on the laptop.
+Expand the tray overflow if AMBIENT. is hidden. Double-click its icon to open the window. Default hotkeys are **Ctrl+Alt+F9** for start, **Ctrl+Alt+F10** for stop, and **Ctrl+Alt+F11** for emergency stop. Change them under **Global hotkeys**. The recording card contains the countdown, tray mode, and keyboard frequency. Named recording presets and the last setup are stored in `%LOCALAPPDATA%\AMBIENT\settings.json`.
 
-## Build the probe
+On normal stop, AMBIENT. can restore its last acknowledged color prior to the take. The driver path has no verified readback for a pre-existing hardware effect, so the optional fallback field accepts a known restore color. Emergency stop cancels queued writes and leaves the last color active. A driver call already in progress can finish.
 
-Use the .NET 10 SDK. Build and run the offline checks:
+## Hardware and performance
+
+The FX506LH operator confirmed the physical keyboard displayed steady red, green, blue and custom amber (`#C87842`). Each color used the primary endpoint `0x00100056` with command `0xB4` and reported result `1`. This verifies static color compatibility on that laptop with the test driver. The [keyboard probe ZIP](https://raw.githubusercontent.com/taccoblade0410/Keyboard-lights/downloads/AMBIENT-Keyboard-Probe-win-x64.zip) remains available for diagnostics.
+
+Windows Graphics Capture samples application windows on a separate worker. Window pixels are downsampled on the GPU to a texture at most 112 pixels on its longer edge before CPU readback. Desktop regions are downsampled to a reusable buffer with GDI. Color selection weights the strongest neighborhood of chromatic pixels, rejects dark and neutral areas, and uses OKLab for smoothing and interpolation. Window capture requires an available Direct3D adapter. Protected content may yield no usable color. Region capture follows what is visible in the selected area, including overlapping windows.
+
+Sustained write stability and recording overhead on the laptop are pending. AMBIENT. starts at **1 Hz** keyboard writes and **5 Hz** capture polls. The 2–4 Hz keyboard settings are experimental. **Last run** shows acknowledged writes, capture polls, mean and maximum write time, mean capture-poll time, process CPU use as a fraction of one core, and end-of-run working set. These do not measure GPU load or visible flicker. Test at the default rate before raising it. USB keyboards and other ASUS chassis are outside this build's hardware scope.
+
+AMBIENT. stores preferences locally. Capture and audio samples are processed in memory. It changes keyboard RGB through the scoped ASUS driver commands and does not access CPU, GPU, fan, firmware, or BIOS controls.
+
+## Build and check
+
+Use the .NET 10 SDK to build the WPF app and run the offline checks.
 
 ```powershell
-dotnet build src/Ambient.KeyboardProbe -c Release
+dotnet build src/Ambient.Desktop -c Release
 dotnet run --project tests/Ambient.KeyboardProbe.Tests -c Release
+dotnet publish src/Ambient.Desktop -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=None -p:DebugSymbols=false -o artifacts/ambient-win-x64
 ```
 
-Publish the self-contained Windows x64 executable:
-
-```powershell
-dotnet publish src/Ambient.KeyboardProbe -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -o artifacts/keyboard-probe
-```
-
-Source license and upstream attribution are in [LICENSE](LICENSE) and
-[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+[GPL-3.0 license](LICENSE) · [Third-party notices](THIRD-PARTY-NOTICES.md)

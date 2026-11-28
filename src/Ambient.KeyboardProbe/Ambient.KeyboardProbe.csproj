@@ -9,6 +9,7 @@
     <Product>AMBIENT. Keyboard Probe</Product>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../Ambient.Core/Ambient.Core.csproj" />
     <InternalsVisibleTo Include="Ambient.KeyboardProbe.Tests" />
   </ItemGroup>
 </Project>

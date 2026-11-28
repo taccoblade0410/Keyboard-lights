@@ -3,7 +3,6 @@ using System.Diagnostics;
 using System.Runtime.Versioning;
 using System.Security;
 using Ambient.KeyboardProbe;
-using Microsoft.Win32;
 
 try
 {
@@ -57,19 +56,17 @@ static int RunOnWindows(ProbeOptions options)
 {
     Console.WriteLine($"AMBIENT. Keyboard Probe {typeof(ProbeOptions).Assembly.GetName().Version} | {DateTimeOffset.UtcNow:O}");
     Console.WriteLine($"Windows {Environment.OSVersion.Version}");
-    using RegistryKey? bios = Registry.LocalMachine.OpenSubKey(@"HARDWARE\DESCRIPTION\System\BIOS");
-    string? manufacturer = bios?.GetValue("SystemManufacturer") as string;
-    string? product = bios?.GetValue("SystemProductName") as string;
+    var (manufacturer, product) = KeyboardModel.Read();
     Console.WriteLine($"System manufacturer | {manufacturer ?? "(unavailable)"}");
     Console.WriteLine($"System product      | {product ?? "(unavailable)"}");
 
-    if (!ProbeOptions.IsTargetLaptop(manufacturer, product))
+    if (!KeyboardModel.IsTargetLaptop(manufacturer, product))
     {
         Console.Error.WriteLine("The detected machine is outside the FX506LH test scope. No hardware command was sent.");
         return 3;
     }
 
-    using var mutex = new Mutex(false, @"Global\Ambient.FX506LH.KeyboardProbe");
+    using var mutex = new Mutex(false, AsusKeyboard.SessionMutex);
     try
     {
         if (!mutex.WaitOne(0))
@@ -85,7 +82,7 @@ static int RunOnWindows(ProbeOptions options)
 
     try
     {
-        using AsusKeyboard keyboard = AsusKeyboard.Open();
+        using AsusKeyboard keyboard = AsusKeyboard.Open(Console.WriteLine);
         Console.WriteLine(@"Opened \\.\ATKACPI.");
         if (options.Command == ProbeCommand.Check)
         {

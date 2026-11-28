@@ -1,4 +1,5 @@
 using Ambient.KeyboardProbe;
+using Ambient.Lighting;
 
 var warmColor = new Rgb(0xC8, 0x78, 0x42);
 Require(ProbeOptions.Parse(["--sequence", "#c87842"]) == new ProbeOptions(ProbeCommand.Sequence, warmColor),
@@ -9,11 +10,11 @@ Require(!Rgb.TryParse("##123456", out _) && !Rgb.TryParse("12345678", out _) && 
     "Malformed, alpha-channel, and non-hex colors must be rejected.");
 
 const string Asus = "ASUSTeK COMPUTER INC.";
-Require(ProbeOptions.IsTargetLaptop(Asus, "FX506LH_FX506LH"), "The reported laptop model must match.");
-Require(ProbeOptions.IsTargetLaptop(Asus, "ASUS TUF Gaming F15 FX506LH_FX506LH"), "The full product name must match.");
-Require(!ProbeOptions.IsTargetLaptop(Asus, "FX506LHB_FX506LHB"), "A neighboring ASUS variant must be rejected.");
-Require(!ProbeOptions.IsTargetLaptop("Another vendor", "FX506LH"), "A different manufacturer must be rejected.");
-Require(!ProbeOptions.IsTargetLaptop(Asus, null), "An absent product name must be rejected.");
+Require(KeyboardModel.IsTargetLaptop(Asus, "FX506LH_FX506LH"), "The reported laptop model must match.");
+Require(KeyboardModel.IsTargetLaptop(Asus, "ASUS TUF Gaming F15 FX506LH_FX506LH"), "The full product name must match.");
+Require(!KeyboardModel.IsTargetLaptop(Asus, "FX506LHB_FX506LHB"), "A neighboring ASUS variant must be rejected.");
+Require(!KeyboardModel.IsTargetLaptop("Another vendor", "FX506LH"), "A different manufacturer must be rejected.");
+Require(!KeyboardModel.IsTargetLaptop(Asus, null), "An absent product name must be rejected.");
 
 ExpectPacket(KeyboardWrite.Primary, new Rgb(255, 0, 0), "444556530A00000056001000B400FF000000");
 ExpectPacket(KeyboardWrite.Primary, new Rgb(0, 255, 0), "444556530A00000056001000B40000FF0000");
@@ -44,3 +45,38 @@ static void Require(bool condition, string message)
     if (!condition)
         throw new InvalidOperationException(message);
 }
+
+var red = new Rgb(255, 0, 0);
+var blue = new Rgb(0, 0, 255);
+Require(Lab.FromRgb(warmColor).ToRgb() == warmColor, "Color must round-trip through OKLab.");
+var frames = new[]
+{
+    new LightingKeyframe(0, red, 1, 1, Easing.Smooth),
+    new LightingKeyframe(3, blue, 1, 2, Easing.Linear)
+};
+var timeline = new Timeline(frames, false);
+Require(timeline.Duration == 5 && timeline.ColorAt(.9) == red && timeline.ColorAt(3) == blue
+    && timeline.ColorAt(5) == blue, "Timeline must preserve the first and last frames and hold durations.");
+Require(timeline.ColorAt(2) == Lab.Mix(Lab.FromRgb(red), Lab.FromRgb(blue), .5).ToRgb(),
+    "Timeline must interpolate perceptually after the hold.");
+Require(new Timeline(frames, true).ColorAt(5.5) == red, "Repeat must restart from the same scene.");
+var smoother = new ColorSmoother(1, .05);
+Lab redLab = Lab.FromRgb(red), blueLab = Lab.FromRgb(blue);
+smoother.Accept(redLab);
+Require(smoother.Step(.1) == redLab, "The first usable color seeds the smoother.");
+smoother.Accept(Lab.Mix(redLab, blueLab, .01));
+Require(smoother.Step(1) == redLab, "Small changes below the threshold must be ignored.");
+smoother.Accept(blueLab);
+Require(smoother.Step(1) == Lab.Mix(redLab, blueLab, .5), "The half-life must apply in OKLab.");
+
+byte[] scene = new byte[100 * 4];
+Require(DominantColor.Extract(scene, 10, 10, 40) == null, "Dark frames must be ignored.");
+for (int offset = 0; offset < 70 * 4; offset += 4)
+    scene[offset] = scene[offset + 1] = scene[offset + 2] = 255;
+for (int offset = 70 * 4; offset < 95 * 4; offset += 4)
+    scene[offset + 2] = 255;
+for (int offset = 95 * 4; offset < scene.Length; offset += 4)
+    scene[offset] = 255;
+Require(DominantColor.Extract(scene, 10, 10, 40)?.ToRgb() == red,
+    "White text and darker surroundings must not overpower the largest colored area.");
+Console.WriteLine("Timeline, interpolation, threshold, and dominant color checks passed.");
