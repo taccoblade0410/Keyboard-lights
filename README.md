@@ -6,11 +6,11 @@ AMBIENT. is a local Windows desktop application for single-zone cinematic keyboa
 
 Download and extract [AMBIENT-win-x64.zip](https://raw.githubusercontent.com/taccoblade0410/Keyboard-lights/downloads/AMBIENT-win-x64.zip). Double-click **Ambient.exe** inside the extracted folder to open the desktop window. The app bundles .NET and targets 64-bit Windows 10 22H2 and Windows 11. It uses the existing ASUS System Control Interface driver.
 
-Turn on the keyboard backlight and pause any lighting control in Armoury Crate or G-Helper. If AMBIENT. detects another lighting process, it asks you to confirm that lighting control is paused before starting. The app does not stop ASUS services or change system settings.
+Turn on the keyboard backlight and pause any lighting control in Armoury Crate or G-Helper. AMBIENT. reports known lighting processes as possible conflicts. If Windows returns access denied while opening the driver, use **Open as administrator** in the header. The app does not stop ASUS services or change system settings.
 
 | Mode | How to use it |
 | --- | --- |
-| **Manual Studio** | Choose a color with the picker or hex field, set brightness, and click Start. Enable **Play a color gradient** for multiple stops. |
+| **Manual Studio** | Choose a color with the picker or hex field, set brightness, and click **Apply to keyboard** to send one static color. Use **Start** for a take and **Play a color gradient** for multiple stops. |
 | **Screen Sync** | Select an application window or drag out a region. Set brightness, saturation, smoothing half-life, threshold, and capture frequency. |
 | **Director Mode** | Add timestamped keyframes with color, brightness, hold, and outgoing easing. Start from zero for each take or enable Repeat. |
 | **Music Reactive** | Choose the base color and brightness. AMBIENT. responds to the energy and longer changes in the default Windows playback device. |

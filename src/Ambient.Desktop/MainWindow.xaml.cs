@@ -36,6 +36,7 @@ public partial class MainWindow : Window
     private bool exiting;
     private bool closed;
     private bool hardwareFailed;
+    private bool accessDenied;
 
     public MainWindow()
     {
@@ -66,10 +67,13 @@ public partial class MainWindow : Window
         CreateTray();
         OpenKeyboard();
         RegisterShortcuts(save: false);
+        UpdateLightingNotice();
     }
 
     private void OpenKeyboard()
     {
+        ReleaseKeyboard();
+        hardwareFailed = accessDenied = false;
         try
         {
             var model = KeyboardModel.Read();
@@ -100,16 +104,55 @@ public partial class MainWindow : Window
         }
         catch (Exception error)
         {
-            ReleaseKeyboard();
-            HardwareStatus.Text = "Keyboard unavailable";
-            HardwareDot.Fill = (Brush)FindResource("Error");
-            SetStatus(error.Message, error: true);
+            ReportKeyboardFailure(error);
         }
         UpdateActions();
     }
 
+    private void ReportKeyboardFailure(Exception error)
+    {
+        ReleaseKeyboard();
+        hardwareFailed = true;
+        var cause = error.GetBaseException();
+        accessDenied = cause is Win32Exception { NativeErrorCode: 5 } or UnauthorizedAccessException;
+        HardwareStatus.Text = accessDenied ? "Driver access denied" : "Keyboard unavailable";
+        HardwareDot.Fill = (Brush)FindResource("Error");
+        SetStatus(cause is Win32Exception native
+            ? $"Windows error {native.NativeErrorCode}. {native.Message}" : cause.Message, error: true);
+    }
+
+    private void ReconnectKeyboard(object sender, RoutedEventArgs e)
+    {
+        if (session != null)
+            return;
+        if (!accessDenied)
+        {
+            OpenKeyboard();
+            return;
+        }
+
+        try
+        {
+            string executable = Environment.ProcessPath
+                ?? throw new InvalidOperationException("Could not find Ambient.exe.");
+            using Process? next = Process.Start(new ProcessStartInfo(executable)
+            {
+                UseShellExecute = true,
+                Verb = "runas"
+            });
+            if (next is null)
+                throw new InvalidOperationException("Windows did not open an elevated AMBIENT. process.");
+            Close();
+        }
+        catch (Exception error)
+        {
+            SetStatus(error.Message, error: true);
+        }
+    }
+
     private void ReleaseKeyboard()
     {
+        playback = null;
         keyboard?.Dispose();
         keyboard = null;
         if (keyboardLock != null)
@@ -184,6 +227,7 @@ public partial class MainWindow : Window
         bool manual = mode == LightingMode.Manual;
         bool gradient = manual && GradientEnabled.IsChecked == true;
         ColorCard.Visibility = Visible((manual && !gradient) || mode == LightingMode.Music);
+        ApplyColorButton.Visibility = Visible(manual && !gradient);
         BrightnessCard.Visibility = Visible(mode != LightingMode.Director && !gradient);
         ScreenCard.Visibility = Visible(mode == LightingMode.Screen);
         GradientEnabled.Visibility = Visible(manual);
@@ -324,6 +368,9 @@ public partial class MainWindow : Window
 
     private bool CommitFrames()
     {
+        if (SequenceCard.Visibility != Visibility.Visible)
+            return true;
+
         bool ok = Frames.CommitEdit(DataGridEditingUnit.Cell, true) && Frames.CommitEdit(DataGridEditingUnit.Row, true);
         if (!ok)
             SetStatus("Correct the highlighted timeline value.", error: true);
@@ -465,8 +512,9 @@ public partial class MainWindow : Window
     }
 
     private void Start(object sender, RoutedEventArgs e) => StartSession();
+    private void ApplyColor(object sender, RoutedEventArgs e) => StartSession(applyColor: true);
 
-    private async void StartSession()
+    private async void StartSession(bool applyColor = false)
     {
         if (closed || exiting || playback == null || hardwareFailed || session != null)
             return;
@@ -474,28 +522,34 @@ public partial class MainWindow : Window
         PlaybackPlan plan;
         try
         {
-            string? conflict = FindLightingController();
-            OtherLightingPaused.Visibility = Visible(conflict != null);
-            if (conflict != null && OtherLightingPaused.IsChecked != true)
+            UpdateLightingNotice();
+            Preset preset = applyColor ? new Preset
             {
-                ShowWindow();
-                SetStatus($"Pause {conflict}'s keyboard lighting, then confirm it is paused.", error: true);
-                return;
-            }
-
-            Preset preset = SettingsStore.Copy(ReadPreset());
+                Hex = HexColor.Text.Trim(),
+                Brightness = Brightness.Value,
+                HardwareHz = (int)HardwareRate.Value
+            } : SettingsStore.Copy(ReadPreset());
+            if (applyColor && !Rgb.TryParse(preset.Hex, out _))
+                throw new ArgumentException("Enter a six-digit hexadecimal color.");
             if (preset.Mode == LightingMode.Screen
                 && (preset.CaptureKind == CaptureKind.Window ? CaptureWindows.SelectedItem == null : region is not { Valid: true }))
                 throw new ArgumentException("Select a capture source before starting.");
 
             Timeline? timeline = CreateTimeline(preset);
             Rgb.TryParse(preset.Hex, out Rgb color);
-            Rgb? restore = preset.Restore
+            Rgb? restore = !applyColor && preset.Restore
                 ? playback.LastColor ?? (Rgb.TryParse(preset.RestoreHex, out Rgb fallback) ? fallback : null)
                 : null;
-            plan = new PlaybackPlan(preset, color, timeline, CaptureWindows.SelectedItem as CaptureWindow, restore);
-            settings.Last = preset;
-            SettingsStore.Save(settings);
+            plan = new PlaybackPlan(preset, color, timeline, CaptureWindows.SelectedItem as CaptureWindow, restore, applyColor);
+            if (!applyColor)
+            {
+                settings.Last = preset;
+                try { SettingsStore.Save(settings); }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+                {
+                    Debug.WriteLine(error);
+                }
+            }
         }
         catch (Exception error)
         {
@@ -521,19 +575,17 @@ public partial class MainWindow : Window
         UpdateActions();
         try
         {
-            Diagnostics.Text = await session;
-            DiagnosticsCard.Visibility = Visibility.Visible;
+            string result = await session;
+            Diagnostics.Text = result;
+            DiagnosticsCard.Visibility = Visible(result.Length > 0);
             if (Volatile.Read(ref emergencyRequested) != 0)
                 SetStatus("Emergency stop. The last color remains active.", error: true);
             else
-                SetStatus(cancellation.IsCancellationRequested ? "Stopped" : "Sequence complete");
+                SetStatus(cancellation.IsCancellationRequested ? "Stopped" : applyColor ? result : "Sequence complete");
         }
         catch (KeyboardOutputException error)
         {
-            hardwareFailed = true;
-            HardwareStatus.Text = "Keyboard write failed";
-            HardwareDot.Fill = (Brush)FindResource("Error");
-            SetStatus(error.Message + " Reopen AMBIENT. to reconnect.", error: true);
+            ReportKeyboardFailure(error);
         }
         catch (Exception error)
         {
@@ -547,9 +599,16 @@ public partial class MainWindow : Window
         }
     }
 
+    private void UpdateLightingNotice()
+    {
+        string? controller = FindLightingController();
+        LightingNotice.Visibility = Visible(controller != null);
+        LightingNotice.Text = controller == null ? "" : $"{controller} is running. If a color changes back, pause its keyboard lighting.";
+    }
+
     private static string? FindLightingController()
     {
-        foreach (string name in new[] { "GHelper", "G-Helper", "LightingService", "ArmouryCrate" })
+        foreach (string name in new[] { "GHelper", "G-Helper", "ArmouryCrate", "LightingService" })
         {
             Process[] processes = Process.GetProcessesByName(name);
             foreach (Process process in processes)
@@ -577,7 +636,10 @@ public partial class MainWindow : Window
     {
         bool running = session != null;
         ModeNavigation.IsEnabled = ModeEditor.IsEnabled = TakeEditor.IsEnabled = !running;
-        StartButton.IsEnabled = playback != null && !hardwareFailed && !running;
+        StartButton.IsEnabled = ApplyColorButton.IsEnabled = playback != null && !hardwareFailed && !running;
+        ReconnectButton.Visibility = Visible(hardwareFailed);
+        ReconnectButton.IsEnabled = !running;
+        ReconnectButton.Content = accessDenied ? "Open as administrator" : "Reconnect keyboard";
         EmergencyButton.IsEnabled = StopButton.IsEnabled = running;
 
         if (trayStart != null) trayStart.Enabled = StartButton.IsEnabled;
@@ -606,7 +668,7 @@ public partial class MainWindow : Window
     {
         var menu = new Forms.ContextMenuStrip();
         menu.Items.Add("Open AMBIENT.", null, (_, _) => Dispatcher.Invoke(ShowWindow));
-        trayStart = menu.Items.Add("Start", null, (_, _) => Dispatcher.Invoke(StartSession));
+        trayStart = menu.Items.Add("Start", null, (_, _) => Dispatcher.Invoke(() => StartSession()));
         trayStop = menu.Items.Add("Stop", null, (_, _) => Dispatcher.Invoke(() => StopSession(false)));
         trayEmergency = menu.Items.Add("Emergency stop", null, (_, _) => Dispatcher.Invoke(() => StopSession(true)));
         menu.Items.Add(new Forms.ToolStripSeparator());

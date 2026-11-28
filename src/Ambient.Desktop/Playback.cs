@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 
 namespace Ambient.Desktop;
 
-internal sealed record PlaybackPlan(Preset Preset, Rgb Color, Timeline? Timeline, CaptureWindow? Window, Rgb? Restore);
+internal sealed record PlaybackPlan(Preset Preset, Rgb Color, Timeline? Timeline, CaptureWindow? Window, Rgb? Restore, bool ApplyOnce = false);
 
 internal sealed class Playback(AsusKeyboard keyboard)
 {
@@ -30,6 +30,13 @@ internal sealed class Playback(AsusKeyboard keyboard)
                 Wait(TimeSpan.FromSeconds(1), cancellation);
             }
 
+            if (plan.ApplyOnce)
+            {
+                Rgb output = Lab.FromRgb(plan.Color).Dimmed(options.Brightness / 100).ToRgb();
+                Write(output, options.HardwareHz, preview, report, cancellation, force: true);
+                return $"Keyboard acknowledged {output} · {report.WriteTiming}";
+            }
+
             var sample = new CaptureSample();
             if (options.Mode == LightingMode.Screen)
             {
@@ -42,7 +49,10 @@ internal sealed class Playback(AsusKeyboard keyboard)
 
             var smoother = new ColorSmoother(options.Smoothing, options.Threshold);
             if (plan.Timeline is Timeline firstTimeline)
-                wroteColor = Write(firstTimeline.ColorAt(0), options.HardwareHz, preview, report, cancellation);
+            {
+                wroteColor = Write(firstTimeline.ColorAt(0), options.HardwareHz, preview, report, cancellation, force: true);
+                status("Sequence playing");
+            }
 
             var clock = Stopwatch.StartNew();
             Lab? color = null;
@@ -50,7 +60,7 @@ internal sealed class Playback(AsusKeyboard keyboard)
             Lab alternate = new(baseColor.L, -baseColor.A, -baseColor.B);
             double previousTime = 0;
             long sampleSeen = 0;
-            bool started = false;
+            bool started = plan.Timeline != null;
             bool finished = false;
 
             while (!finished)
@@ -90,7 +100,7 @@ internal sealed class Playback(AsusKeyboard keyboard)
 
                 if (color is Lab output && (IsDue(options.HardwareHz) || finished))
                 {
-                    if (Write(output.ToRgb(), options.HardwareHz, preview, report, cancellation))
+                    if (Write(output.ToRgb(), options.HardwareHz, preview, report, cancellation, force: !started))
                         wroteColor = true;
 
                     if (!started)
@@ -139,9 +149,9 @@ internal sealed class Playback(AsusKeyboard keyboard)
         lastWrite == 0 || Stopwatch.GetElapsedTime(lastWrite).TotalSeconds >= 1.0 / hz;
 
     private bool Write(Rgb color, int hz, Action<Rgb> preview, PlaybackReport report, CancellationToken cancellation,
-        Func<bool>? emergency = null)
+        Func<bool>? emergency = null, bool force = false)
     {
-        if (LastColor == color)
+        if (!force && LastColor == color)
             return false;
 
         while (!IsDue(hz))
@@ -247,6 +257,8 @@ internal sealed class PlaybackReport
         samples++;
         totalSampleMs += milliseconds;
     }
+
+    public string WriteTiming => $"write {maxWriteMs:F2} ms";
 
     public string Summary() =>
         $"{Elapsed:F1}s · {writes} acknowledged writes · {samples} capture polls · {Cpu / Math.Max(.001, Elapsed) * 100:F1}% of one CPU core · {WorkingSet / 1048576d:F0} MiB\n" +

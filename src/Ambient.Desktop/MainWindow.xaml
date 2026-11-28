@@ -19,7 +19,8 @@
                         <Ellipse x:Name="HardwareDot" Width="7" Height="7" Margin="0,0,8,0" Fill="{StaticResource Muted}"/>
                         <TextBlock x:Name="HardwareStatus" Text="Checking keyboard" FontWeight="SemiBold"/>
                     </StackPanel>
-                    <TextBlock Text="ASUS TUF FX506LH" Style="{StaticResource Secondary}" HorizontalAlignment="Right" Margin="0,4,0,0"/>
+                    <Button x:Name="ReconnectButton" Content="Reconnect keyboard" Click="ReconnectKeyboard"
+                        Visibility="Collapsed" HorizontalAlignment="Right" Padding="7,2" MinHeight="24" Margin="0,4,0,0"/>
                 </StackPanel>
             </Grid>
         </Border>
@@ -54,6 +55,8 @@
                                     <TextBox x:Name="HexColor" Text="#C87842" MaxLength="7" Width="103" Margin="9,0,0,0" FontFamily="Consolas"
                                         TextChanged="OnColorChanged" AutomationProperties.Name="Hexadecimal color"/>
                                 </StackPanel>
+                                <Button x:Name="ApplyColorButton" Content="Apply to keyboard" Style="{StaticResource Primary}"
+                                    HorizontalAlignment="Left" Click="ApplyColor" IsEnabled="False" Margin="0,9,0,0"/>
                                 <TextBlock x:Name="HexError" Text="Enter six hexadecimal digits." Foreground="{StaticResource Error}" Visibility="Collapsed" Margin="0,7,0,0"/>
                             </StackPanel>
                         </Border>
@@ -162,7 +165,8 @@
                                         <TextBlock Grid.Column="2" Text="s" Margin="6,0,0,0" Style="{StaticResource Secondary}" VerticalAlignment="Center"/>
                                     </Grid>
                                     <CheckBox x:Name="HideOnStart" Content="Hide window in tray when starting"/>
-                                    <CheckBox x:Name="OtherLightingPaused" Content="Other lighting control is paused" Visibility="Collapsed"/>
+                                    <TextBlock x:Name="LightingNotice" Style="{StaticResource Secondary}" Visibility="Collapsed"
+                                        Margin="0,4,0,6"/>
                                     <CheckBox x:Name="RestoreOnStop" Content="Restore color on normal stop" IsChecked="True"/>
                                     <TextBox x:Name="RestoreColor" Margin="0,4,0,0" MaxLength="7"
                                         AutomationProperties.Name="Optional fallback restore hex color" ToolTip="Optional restore hex if the previous color is unknown"/>
