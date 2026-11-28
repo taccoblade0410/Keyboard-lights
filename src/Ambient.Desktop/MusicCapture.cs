@@ -6,20 +6,40 @@ namespace Ambient.Desktop;
 internal sealed class MusicCapture : IDisposable
 {
     private readonly WasapiLoopbackCapture capture;
-    private long lastSample;
-    private double energy;
+    private readonly MusicSpectrum spectrum;
+    private readonly MusicDynamics dynamics = new();
+    private readonly int channels;
+    private readonly int analyzedChannels;
+    private readonly int bytes;
+    private readonly bool floating;
+    private readonly double intensity;
+    private readonly double brightness;
+    private readonly Lab[] palette;
+    private AudioFrame? latest;
     private Exception? failure;
-    private double envelope;
-    private double baseline;
 
-    public MusicCapture()
+    public MusicCapture(Rgb color, double intensity, double brightness)
     {
+        this.intensity = intensity;
+        this.brightness = brightness;
+        double hue = UiColor.ToHsv(color).Hue;
+        palette = [Lab.FromRgb(color), CreateColor(109), CreateColor(224), CreateColor(55)];
+        Lab CreateColor(double offset) => Lab.FromRgb(UiColor.FromHsv((hue + offset) % 360, .91, 1));
+
         capture = new WasapiLoopbackCapture();
         try
         {
-            if (capture.WaveFormat.Encoding != WaveFormatEncoding.IeeeFloat || capture.WaveFormat.BitsPerSample != 32)
-                capture.WaveFormat = WaveFormat.CreateIeeeFloatWaveFormat(
-                    capture.WaveFormat.SampleRate, capture.WaveFormat.Channels);
+            WaveFormat format = capture.WaveFormat;
+            if (format is WaveFormatExtensible extended)
+                format = extended.ToStandardWaveFormat();
+
+            channels = format.Channels;
+            analyzedChannels = Math.Min(2, channels);
+            bytes = format.BitsPerSample / 8;
+            floating = format.Encoding == WaveFormatEncoding.IeeeFloat && bytes == 4;
+            if (!floating && !(format.Encoding == WaveFormatEncoding.Pcm && bytes is >= 2 and <= 4))
+                throw new InvalidOperationException($"Unsupported Windows playback format ({format}).");
+            spectrum = new MusicSpectrum(format.SampleRate, analyzedChannels);
             capture.DataAvailable += DataAvailable;
             capture.RecordingStopped += RecordingStopped;
             capture.StartRecording();
@@ -33,33 +53,43 @@ internal sealed class MusicCapture : IDisposable
 
     private void DataAvailable(object? sender, WaveInEventArgs args)
     {
-        double square = 0;
-        int samples = args.BytesRecorded / 4;
-        for (int i = 0; i < samples; i += 4)
+        ReadOnlySpan<byte> buffer = args.Buffer.AsSpan(0, args.BytesRecorded);
+        int block = channels * bytes;
+        for (int offset = 0; offset + block <= buffer.Length; offset += block)
+        for (int channel = 0; channel < analyzedChannels; channel++)
         {
-            float value = BinaryPrimitives.ReadSingleLittleEndian(args.Buffer.AsSpan(i * 4, 4));
-            if (float.IsFinite(value))
-                square += value * value;
+            ReadOnlySpan<byte> raw = buffer.Slice(offset + channel * bytes, bytes);
+            double sample = floating ? BinaryPrimitives.ReadSingleLittleEndian(raw) : bytes switch
+            {
+                2 => BinaryPrimitives.ReadInt16LittleEndian(raw) / 32768d,
+                3 => ((raw[0] << 8) | (raw[1] << 16) | (raw[2] << 24)) / 2147483648d,
+                _ => BinaryPrimitives.ReadInt32LittleEndian(raw) / 2147483648d
+            };
+            spectrum.Add(double.IsFinite(sample) ? Math.Clamp(sample, -1, 1) : 0, channel);
         }
-        Volatile.Write(ref energy, Math.Sqrt(square / Math.Max(1, (samples + 3) / 4)));
-        Volatile.Write(ref lastSample, Stopwatch.GetTimestamp());
+
+        Volatile.Write(ref latest, new AudioFrame(spectrum.Take(), Stopwatch.GetTimestamp()));
     }
 
     private void RecordingStopped(object? sender, StoppedEventArgs args) =>
         Volatile.Write(ref failure, args.Exception ?? new IOException("System audio capture ended."));
 
-    public (double Energy, double Change) Step(double elapsed)
+    public Lab Step(double elapsed, out bool audible)
     {
         if (Volatile.Read(ref failure) is Exception error)
             throw new IOException("Could not continue using the default Windows audio output.", error);
 
-        long stamp = Volatile.Read(ref lastSample);
-        double rms = stamp == 0 || Stopwatch.GetElapsedTime(stamp).TotalSeconds > .35
-            ? 0 : Volatile.Read(ref energy);
-        double normal = Math.Clamp((20 * Math.Log10(Math.Max(rms, .0001)) + 54) / 48, 0, 1);
-        envelope += (normal - envelope) * (1 - Math.Exp(-elapsed / (normal > envelope ? .8 : 2.0)));
-        baseline += (envelope - baseline) * (1 - Math.Exp(-elapsed / 7));
-        return (envelope, Math.Clamp((envelope - baseline) * 2, -.7, .7));
+        AudioFrame? frame = Volatile.Read(ref latest);
+        MusicBands bands = frame != null && Stopwatch.GetElapsedTime(frame.Stamp).TotalSeconds < .28
+            ? frame.Bands : default;
+        audible = bands.Energy >= .0015;
+        var (level, pulse, band, hit) = dynamics.Step(bands, elapsed, intensity);
+        Lab color = Lab.Mix(palette[0], palette[band], .50 + .50 * intensity);
+        if (pulse > .01)
+            color = Lab.Mix(color, palette[(hit - 1) % palette.Length], pulse * (.45 + .55 * intensity));
+        double levelRange = (.36 - .26 * intensity) + (.52 + .34 * intensity) * level;
+        double punch = pulse * (.12 + .40 * intensity);
+        return color.Dimmed(brightness * Math.Min(1, levelRange + punch));
     }
 
     public void Dispose()
@@ -68,4 +98,6 @@ internal sealed class MusicCapture : IDisposable
         capture.RecordingStopped -= RecordingStopped;
         capture.Dispose();
     }
+
+    private sealed record AudioFrame(MusicBands Bands, long Stamp);
 }

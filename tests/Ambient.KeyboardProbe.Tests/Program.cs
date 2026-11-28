@@ -80,3 +80,33 @@ for (int offset = 95 * 4; offset < scene.Length; offset += 4)
 Require(DominantColor.Extract(scene, 10, 10, 40)?.ToRgb() == red,
     "White text and darker surroundings must not overpower the largest colored area.");
 Console.WriteLine("Timeline, interpolation, threshold, and dominant color checks passed.");
+
+static MusicBands Tone(int frequency)
+{
+    const int rate = 48000;
+    var spectrum = new MusicSpectrum(rate, 2);
+    for (int sample = 0; sample < rate / 5; sample++)
+    {
+        double value = .3 * Math.Sin(Math.Tau * frequency * sample / rate);
+        spectrum.Add(value, 0);
+        spectrum.Add(-value, 1);
+    }
+    return spectrum.Take();
+}
+
+var bass = Tone(70);
+var mids = Tone(850);
+var highs = Tone(6200);
+Require(bass.Bass > bass.Mid * 1.7, "A stereo bass tone must register even with opposite channel phases.");
+Require(mids.Mid > mids.Bass && mids.Mid > mids.Treble, "Midrange energy must drive the mid band.");
+Require(highs.Treble > highs.Bass && highs.Treble > highs.Mid, "Treble must drive the high band.");
+var music = new MusicDynamics();
+var hit = music.Step(bass, .04, 1);
+Require(hit.Hit == 1 && hit.Pulse == 1, "A bass onset should start an immediate pulse.");
+for (int i = 0; i < 25; i++)
+    hit = music.Step(bass, .04, 1);
+Require(hit.Hit == 1 && hit.Pulse < .1, "A constant bass tone must not trigger artificial repeated flashes.");
+for (int i = 0; i < 30; i++)
+    hit = music.Step(default, .04, 1);
+Require(hit.Level < .01, "Silence must fade the audio response.");
+Console.WriteLine("Music band separation, stereo phase, onset, and silence checks passed.");

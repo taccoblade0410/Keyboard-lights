@@ -31,7 +31,7 @@ internal sealed class Keyframe
 
 internal sealed class Preset
 {
-    public LightingMode Mode { get; set; }
+    public LightingMode Mode { get; set; } = LightingMode.Music;
     public string Hex { get; set; } = "#C87842";
     public double Brightness { get; set; } = 75;
     public double Saturation { get; set; } = 110;
@@ -43,7 +43,8 @@ internal sealed class Preset
     public bool TrayOnStart { get; set; }
     public bool Restore { get; set; } = true;
     public string RestoreHex { get; set; } = "";
-    public int HardwareHz { get; set; } = 1;
+    public int HardwareHz { get; set; } = 3;
+    public double Intensity { get; set; } = 100;
     public int SampleHz { get; set; } = 5;
     public CaptureKind CaptureKind { get; set; }
     public ScreenRegion? Region { get; set; }

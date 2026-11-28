@@ -8,7 +8,7 @@
     <Nullable>enable</Nullable>
     <AssemblyName>Ambient</AssemblyName>
     <Product>AMBIENT.</Product>
-    <Version>0.2.1</Version>
+    <Version>0.3.0</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Ambient.ico</ApplicationIcon>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>

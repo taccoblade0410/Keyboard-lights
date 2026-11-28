@@ -8,12 +8,11 @@ Download and extract [AMBIENT-win-x64.zip](https://raw.githubusercontent.com/tac
 
 Turn on the keyboard backlight and pause any lighting control in Armoury Crate or G-Helper. AMBIENT. reports known lighting processes as possible conflicts. If Windows returns access denied while opening the driver, use **Open as administrator** in the header. The app does not stop ASUS services or change system settings.
 
-| Mode | How to use it |
-| --- | --- |
-| **Manual Studio** | Choose a color with the picker or hex field, set brightness, and click **Apply to keyboard** to send one static color. Use **Start** for a take and **Play a color gradient** for multiple stops. |
-| **Screen Sync** | Select an application window or drag out a region. Set brightness, saturation, smoothing half-life, threshold, and capture frequency. |
-| **Director Mode** | Add timestamped keyframes with color, brightness, hold, and outgoing easing. Start from zero for each take or enable Repeat. |
-| **Music Reactive** | Choose the base color and brightness. AMBIENT. responds to the energy and longer changes in the default Windows playback device. |
+## Music Reactive
+
+Play a song on the **default Windows playback device**, then click **Start music**. The status changes from waiting for music to reacting when AMBIENT. detects audio. It uses WASAPI loopback to hear system playback. If you switch playback devices while running, stop and restart the session.
+
+Bass hits punch up the brightness and cycle the accent color. Midrange and treble change the color between hits. Quiet sections fade toward the base color. Start with **Intensity** at 100% and pick a base color for the palette. Older presets from the other modes remain in the settings file. The preset list shows music presets.
 
 Expand the tray overflow if AMBIENT. is hidden. Double-click its icon to open the window. Default hotkeys are **Ctrl+Alt+F9** for start, **Ctrl+Alt+F10** for stop, and **Ctrl+Alt+F11** for emergency stop. Change them under **Global hotkeys**. The recording card contains the countdown, tray mode, and keyboard frequency. Named recording presets and the last setup are stored in `%LOCALAPPDATA%\AMBIENT\settings.json`.
 
@@ -23,9 +22,9 @@ On normal stop, AMBIENT. can restore its last acknowledged color prior to the ta
 
 The FX506LH operator confirmed the physical keyboard displayed steady red, green, blue and custom amber (`#C87842`). Each color used the primary endpoint `0x00100056` with command `0xB4` and reported result `1`. This verifies static color compatibility on that laptop with the test driver. The [keyboard probe ZIP](https://raw.githubusercontent.com/taccoblade0410/Keyboard-lights/downloads/AMBIENT-Keyboard-Probe-win-x64.zip) remains available for diagnostics.
 
-Windows Graphics Capture samples application windows on a separate worker. Window pixels are downsampled on the GPU to a texture at most 112 pixels on its longer edge before CPU readback. Desktop regions are downsampled to a reusable buffer with GDI. Color selection weights the strongest neighborhood of chromatic pixels, rejects dark and neutral areas, and uses OKLab for smoothing and interpolation. Window capture requires an available Direct3D adapter. Protected content may yield no usable color. Region capture follows what is visible in the selected area, including overlapping windows.
+The audio analyzer measures bass, midrange, and treble independently across the first two playback channels. It adapts to loud and quiet mixes, detects bass onsets, and holds a short pulse so the keyboard can show it at a bounded write rate.
 
-Sustained write stability and recording overhead on the laptop are pending. AMBIENT. starts at **1 Hz** keyboard writes and **5 Hz** capture polls. The 2–4 Hz keyboard settings are experimental. **Last run** shows acknowledged writes, capture polls, mean and maximum write time, mean capture-poll time, process CPU use as a fraction of one core, and end-of-run working set. These do not measure GPU load or visible flicker. Test at the default rate before raising it. USB keyboards and other ASUS chassis are outside this build's hardware scope.
+New music setups default to **3 Hz** keyboard writes. Existing music presets keep their configured rate, and the available range is 1–4 Hz. Lower the rate if the keyboard flickers. Only the initial physical static-color test has been verified on the laptop. Sustained write stability and Windows audio capture still need a laptop test. **Last run** reports acknowledged writes, write timing, process CPU use, and working set.
 
 AMBIENT. stores preferences locally. Capture and audio samples are processed in memory. It changes keyboard RGB through the scoped ASUS driver commands and does not access CPU, GPU, fan, firmware, or BIOS controls.
 

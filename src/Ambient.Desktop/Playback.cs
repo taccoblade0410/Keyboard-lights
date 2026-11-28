@@ -45,7 +45,7 @@ internal sealed class Playback(AsusKeyboard keyboard)
                 status("Waiting for a usable screen color");
             }
             else if (options.Mode == LightingMode.Music)
-                music = new MusicCapture();
+                music = new MusicCapture(plan.Color, options.Intensity / 100, options.Brightness / 100);
 
             var smoother = new ColorSmoother(options.Smoothing, options.Threshold);
             if (plan.Timeline is Timeline firstTimeline)
@@ -57,11 +57,12 @@ internal sealed class Playback(AsusKeyboard keyboard)
             var clock = Stopwatch.StartNew();
             Lab? color = null;
             Lab baseColor = Lab.FromRgb(plan.Color);
-            Lab alternate = new(baseColor.L, -baseColor.A, -baseColor.B);
             double previousTime = 0;
             long sampleSeen = 0;
             bool started = plan.Timeline != null;
             bool finished = false;
+            bool? audioState = null;
+            double nextAudioStatus = 0;
 
             while (!finished)
             {
@@ -91,9 +92,13 @@ internal sealed class Playback(AsusKeyboard keyboard)
                 }
                 else if (music != null)
                 {
-                    var (energy, change) = music.Step(delta);
-                    color = Lab.Mix(baseColor, alternate, Math.Clamp(.15 + .35 * energy + .2 * change, 0, .65))
-                        .Dimmed(options.Brightness / 100 * (.55 + .45 * energy));
+                    color = music.Step(delta, out bool audible);
+                    if (now >= nextAudioStatus && audioState != audible)
+                    {
+                        audioState = audible;
+                        nextAudioStatus = now + .7;
+                        status(audible ? "Reacting to system audio" : "Waiting for music on the default Windows output");
+                    }
                 }
                 else
                     color = baseColor.Dimmed(options.Brightness / 100);
@@ -109,7 +114,7 @@ internal sealed class Playback(AsusKeyboard keyboard)
                         {
                             LightingMode.Manual when plan.Timeline is null => "Manual color active",
                             LightingMode.Screen => "Screen sync active",
-                            LightingMode.Music => "Music reactive active",
+                            LightingMode.Music => audioState == true ? "Reacting to system audio" : "Waiting for music on the default Windows output",
                             _ => "Sequence playing"
                         });
                         started = true;

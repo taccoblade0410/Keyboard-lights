@@ -26,9 +26,9 @@
         </Border>
 
         <Grid Grid.Row="1">
-            <Grid.ColumnDefinitions><ColumnDefinition Width="184"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="0"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
             <Border BorderBrush="{StaticResource Line}" BorderThickness="0,0,1,0" Background="{StaticResource Surface}" Padding="15,21">
-                <StackPanel x:Name="ModeNavigation">
+                <StackPanel x:Name="ModeNavigation" Visibility="Collapsed">
                     <RadioButton x:Name="ManualMode" Content="Manual Studio" Tag="Manual" GroupName="Modes" IsChecked="True" Style="{StaticResource Nav}" Checked="OnModeChanged"/>
                     <RadioButton x:Name="ScreenMode" Content="Screen Sync" Tag="Screen" GroupName="Modes" Style="{StaticResource Nav}" Checked="OnModeChanged"/>
                     <RadioButton x:Name="DirectorMode" Content="Director Mode" Tag="Director" GroupName="Modes" Style="{StaticResource Nav}" Checked="OnModeChanged"/>
@@ -39,12 +39,12 @@
                 <Grid Margin="23,21,23,10">
                     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="18"/><ColumnDefinition Width="310"/></Grid.ColumnDefinitions>
                     <StackPanel x:Name="ModeEditor">
-                        <TextBlock x:Name="ModeTitle" Text="Manual Studio" FontSize="28" FontWeight="SemiBold"/>
-                        <TextBlock x:Name="ModeDescription" Text="Set a color or play a custom gradient." Style="{StaticResource Secondary}" Margin="0,4,0,17"/>
+                        <TextBlock x:Name="ModeTitle" Text="Music Reactive" FontSize="28" FontWeight="SemiBold"/>
+                        <TextBlock x:Name="ModeDescription" Text="Play music on your Windows output, then click Start." Style="{StaticResource Secondary}" Margin="0,4,0,17"/>
 
                         <Border x:Name="ColorCard" Style="{StaticResource Card}">
                             <StackPanel>
-                                <TextBlock Text="Color" Style="{StaticResource Section}"/>
+                                <TextBlock Text="Base color" Style="{StaticResource Section}"/>
                                 <StackPanel Orientation="Horizontal">
                                     <Button x:Name="PickColor" Click="ChooseColor" ToolTip="Open color picker" Padding="8,6">
                                         <StackPanel Orientation="Horizontal">
@@ -105,6 +105,17 @@
                             </Grid>
                         </Border>
 
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="104"/><ColumnDefinition/><ColumnDefinition Width="50"/></Grid.ColumnDefinitions>
+                                    <TextBlock Text="Intensity" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    <Slider x:Name="Intensity" Grid.Column="1" Minimum="0" Maximum="100" Value="100" AutomationProperties.Name="Music response intensity"/>
+                                    <TextBlock Grid.Column="2" Text="{Binding ElementName=Intensity, Path=Value, StringFormat={}{0:F0}%}" Style="{StaticResource Secondary}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                </Grid>
+                                <TextBlock Text="Turn this up for sharper bass punches and bigger color shifts." Style="{StaticResource Secondary}"/>
+                            </StackPanel>
+                        </Border>
                         <CheckBox x:Name="GradientEnabled" Content="Play a color gradient" Margin="0,0,0,7" Checked="OnGradientChanged" Unchecked="OnGradientChanged"/>
                         <Border x:Name="SequenceCard" Style="{StaticResource Card}" Visibility="Collapsed">
                             <StackPanel>
@@ -177,7 +188,7 @@
                                         <Slider x:Name="HardwareRate" Grid.Column="1" Minimum="1" Maximum="4" Value="1" TickFrequency="1" IsSnapToTickEnabled="True" AutomationProperties.Name="Keyboard update rate"/>
                                         <TextBlock Grid.Column="2" Text="{Binding ElementName=HardwareRate, Path=Value, StringFormat={}{0:F0} Hz}" Style="{StaticResource Secondary}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                                     </Grid>
-                                    <TextBlock Text="Starts at 1 Hz. Test higher rates before recording." Style="{StaticResource Secondary}" Margin="0,4,0,0"/>
+                                    <TextBlock Text="3 Hz gives a faster music response. Lower the rate if the keyboard flickers." Style="{StaticResource Secondary}" Margin="0,4,0,0"/>
                                 </StackPanel>
                             </Border>
                             <Border Style="{StaticResource Card}">
@@ -217,7 +228,7 @@
                     <Button Content="Hide to tray" Click="HideToTray" Margin="0,0,7,0"/>
                     <Button x:Name="EmergencyButton" Content="Emergency stop" Foreground="{StaticResource Error}" IsEnabled="False" Click="EmergencyStop" Margin="0,0,7,0"/>
                     <Button x:Name="StopButton" Content="Stop" IsEnabled="False" Click="Stop" Margin="0,0,7,0"/>
-                    <Button x:Name="StartButton" Content="Start" IsEnabled="False" Style="{StaticResource Primary}" MinWidth="92" Click="Start"/>
+                    <Button x:Name="StartButton" Content="Start music" IsEnabled="False" Style="{StaticResource Primary}" MinWidth="92" Click="Start"/>
                 </StackPanel>
             </Grid>
         </Border>
